@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>교과세특 작성 도우미</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --paper:#FBFAF6; --panel:#FFFFFF; --ink:#1E232A; --ink-soft:#5A6470; --ink-faint:#8A929C;
+    --line:#E6E1D6; --line-soft:#F0ECE3; --accent:#265C66; --accent-dk:#1C464E; --accent-soft:#E7F0F0;
+    --red:#B23A2E; --red-soft:#FBEBE8; --amber:#B07A15; --ok:#2E7D5B;
+    --shadow:0 1px 2px rgba(30,35,42,.04),0 6px 20px rgba(30,35,42,.05); --radius:12px;
+  }
+  *{box-sizing:border-box} html,body{margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);
+    font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  h1,h2,h3{font-family:"Noto Serif KR","Noto Sans KR",serif;font-weight:600;letter-spacing:-.01em;margin:0}
+  button{font-family:inherit;cursor:pointer}
+  textarea,input,select{font-family:inherit;font-size:14px;color:var(--ink)}
+  a{color:var(--accent)}
+
+  header{position:sticky;top:0;z-index:30;background:rgba(251,250,246,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .bar{max-width:1180px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .brand .mk{font-family:"Noto Serif KR",serif;font-weight:700;color:var(--accent);font-size:13px;border:1px solid var(--accent);border-radius:6px;padding:2px 7px;white-space:nowrap}
+  .brand h1{font-size:18px} .brand .sub{font-size:12px;color:var(--ink-faint);white-space:nowrap}
+  .bar .spacer{flex:1}
+  .toolbtn{border:1px solid var(--line);background:var(--panel);color:var(--ink-soft);padding:7px 12px;border-radius:8px;font-size:13px;font-weight:500;display:inline-flex;gap:6px;align-items:center;transition:.15s}
+  .toolbtn:hover{border-color:var(--accent);color:var(--accent)}
+  .toolbtn svg{width:15px;height:15px} .toolbtn.sm{padding:6px 10px;font-size:12px}
+
+  main{max-width:1180px;margin:0 auto;padding:22px;display:grid;grid-template-columns:360px 1fr;gap:22px;align-items:start}
+  @media(max-width:900px){main{grid-template-columns:1fr;padding:16px}}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .card + .card{margin-top:18px}
+  .card > .hd{padding:14px 18px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:8px}
+  .card > .hd h2{font-size:15px}
+  .card > .hd .eyebrow{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-family:"Noto Sans KR",sans-serif}
+  .card > .bd{padding:18px}
+
+  label.fld{display:block;margin:0 0 12px} label.fld:last-child{margin-bottom:0}
+  label.fld > span{display:block;font-size:12px;color:var(--ink-soft);font-weight:500;margin-bottom:5px}
+  .in{width:100%;border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 11px;transition:.15s}
+  .in:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  textarea.in{resize:vertical;line-height:1.6}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:.7fr .7fr 1.2fr;gap:8px}
+
+  .muted{color:var(--ink-faint);font-size:12px}
+  .note{font-size:12px;color:var(--ink-soft);background:var(--line-soft);border-radius:8px;padding:9px 11px}
+
+  .btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:9px 16px;border-radius:8px;font-weight:600;font-size:14px;transition:.15s;display:inline-flex;align-items:center;gap:7px;justify-content:center}
+  .btn:hover{background:var(--accent-dk);border-color:var(--accent-dk)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:#fff;color:var(--accent)} .btn.ghost:hover{background:var(--accent-soft);color:var(--accent-dk)}
+  .btn.sm{padding:6px 11px;font-size:13px}
+  .btn.danger{border-color:var(--line);background:#fff;color:var(--red)} .btn.danger:hover{background:var(--red-soft);border-color:var(--red)}
+
+  .stu-list{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto;margin-bottom:12px}
+  .stu-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;transition:.12s}
+  .stu-item:hover{border-color:var(--accent)}
+  .stu-item.active{border-color:var(--accent);background:var(--accent-soft)}
+  .stu-item .no{font-size:12px;color:var(--ink-faint);min-width:44px;text-align:right;flex:none;font-variant-numeric:tabular-nums}
+  .stu-item .nm{flex:1;font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stu-item .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--line)}
+  .stu-item .dot.done{background:var(--ok)}
+  .stu-item.active .nm{color:var(--accent-dk)}
+  .up-row{display:flex;gap:8px;margin-bottom:12px}
+
+  .dom-card{border:1px solid var(--line);border-radius:10px;padding:11px;margin-bottom:10px;background:#fff}
+  .dom-card .top{display:flex;gap:7px;align-items:center;margin-bottom:8px}
+  .dom-card .top .in{flex:1;padding:7px 9px}
+  select.type{flex:none;border:1px solid var(--line);border-radius:8px;padding:7px 8px;background:#fff;color:var(--accent-dk);font-weight:600;font-size:12.5px}
+  .icon-btn{border:1px solid var(--line);background:#fff;border-radius:8px;width:32px;height:32px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--ink-faint);transition:.12s}
+  .icon-btn:hover{border-color:var(--red);color:var(--red)} .icon-btn svg{width:15px;height:15px}
+  .dom-card textarea.desc{width:100%;border:1px solid var(--line-soft);background:#FCFBF8;border-radius:8px;padding:8px 10px;resize:vertical;font-size:13px;line-height:1.55}
+  .dom-card textarea.desc:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+  .empty{padding:60px 24px;text-align:center;color:var(--ink-faint)}
+  .empty svg{width:40px;height:40px;opacity:.4;margin-bottom:12px}
+
+  .dom-block{margin-bottom:16px}
+  .dom-block > .lab{font-size:13px;font-weight:600;color:var(--accent-dk);margin-bottom:6px;display:flex;align-items:center;gap:8px}
+  .dom-block > .lab::before{content:"";width:4px;height:14px;background:var(--accent);border-radius:2px;display:inline-block}
+  .badge{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--accent-soft);color:var(--accent-dk);letter-spacing:.02em}
+  .badge.rate{background:#F4EEDB;color:#7a5a12}
+  .dom-hint{font-size:12px;color:var(--ink-soft);background:var(--line-soft);border-radius:7px;padding:6px 10px;margin-bottom:7px;line-height:1.5}
+  .dom-hint b{color:var(--accent-dk)}
+
+  .rate-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+  .seg button{border:0;background:#fff;padding:8px 18px;font-size:14px;font-weight:600;color:var(--ink-soft);border-right:1px solid var(--line);transition:.12s}
+  .seg button:last-child{border-right:0}
+  .seg button.on{background:var(--accent);color:#fff}
+  .rate-row .note{flex:1;min-width:180px;padding:7px 10px}
+
+  .result-wrap{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:4px}
+  .result-wrap .r-hd{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--line-soft);border-bottom:1px solid var(--line)}
+  .result-wrap .r-hd .t{font-size:12px;font-weight:600;color:var(--ink-soft)} .result-wrap .r-hd .spacer{flex:1}
+  .counter{font-size:12px;font-variant-numeric:tabular-nums;font-weight:600;color:var(--ok);white-space:nowrap}
+  .counter.warn{color:var(--amber)} .counter.over{color:var(--red)}
+  .gauge{height:4px;background:var(--line);position:relative}
+  .gauge > i{position:absolute;left:0;top:0;bottom:0;background:var(--ok);width:0;transition:width .2s}
+  .gauge > i.warn{background:var(--amber)} .gauge > i.over{background:var(--red)}
+  textarea.result{width:100%;border:0;padding:14px;min-height:150px;resize:vertical;line-height:1.75;font-size:14.5px;background:#fff}
+  textarea.result:focus{outline:none}
+  .act-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+
+  .ov{position:fixed;inset:0;background:rgba(30,35,42,.42);z-index:50;display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+  .ov.open{display:flex}
+  .modal{background:var(--panel);border-radius:14px;max-width:540px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+  .modal .m-hd{padding:18px 22px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center}
+  .modal .m-hd h2{font-size:17px} .modal .m-hd .x{margin-left:auto;border:0;background:none;color:var(--ink-faint);font-size:22px;line-height:1;cursor:pointer}
+  .modal .m-bd{padding:22px} .modal .m-ft{padding:16px 22px;border-top:1px solid var(--line-soft);display:flex;gap:10px;justify-content:flex-end}
+
+  details.rules{border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:14px}
+  details.rules summary{padding:11px 14px;cursor:pointer;font-size:13px;font-weight:600;color:var(--accent-dk);list-style:none;display:flex;align-items:center;gap:8px}
+  details.rules summary::-webkit-details-marker{display:none}
+  details.rules summary::before{content:"▸";color:var(--accent);transition:.15s}
+  details.rules[open] summary::before{transform:rotate(90deg)}
+  details.rules .rb{padding:2px 16px 14px;font-size:12.5px;color:var(--ink-soft);line-height:1.7}
+  details.rules .rb b{color:var(--ink)} details.rules ul{margin:6px 0 0;padding-left:18px} details.rules li{margin-bottom:3px}
+  .callout{border:1px solid var(--red);background:var(--red-soft);border-radius:10px;padding:12px 14px;font-size:12.5px;color:#7a271d;line-height:1.65} .callout b{color:var(--red)}
+
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:11px 18px;border-radius:10px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:80}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .status{font-size:12px;color:var(--accent);display:none;align-items:center;gap:7px;margin-top:10px}
+  .status.show{display:inline-flex}
+  .spin{width:13px;height:13px;border:2px solid var(--accent-soft);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .kbd{font-family:ui-monospace,monospace;background:var(--line-soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="brand">
+      <span class="mk">세특</span><h1>교과세특 작성 도우미</h1>
+      <span class="sub">2026 학교생활기록부 기재요령 기반</span>
+    </div>
+    <div class="spacer"></div>
+    <button class="toolbtn" id="btnSettings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>설정</button>
+    <button class="toolbtn" id="btnExport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>저장</button>
+    <button class="toolbtn" id="btnImport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>불러오기</button>
+    <input type="file" id="fileImport" accept="application/json,.json" style="display:none">
+  </div>
+</header>
+
+<main>
+  <div class="left">
+    <div class="card">
+      <div class="hd"><span class="eyebrow">공통 설정</span></div>
+      <div class="bd">
+        <div class="row2">
+          <label class="fld"><span>과목</span><input class="in" id="setSubject" placeholder="예: 국어"></label>
+          <label class="fld"><span>학년 / 학기</span><input class="in" id="setGrade" placeholder="예: 2학년 1학기"></label>
+        </div>
+        <label class="fld"><span>공통 성취기준 <span class="muted">(선택 · 학생 전체 공통)</span></span>
+          <textarea class="in" id="setStandards" rows="3" placeholder="과목 전체에 공통 적용할 성취기준을 붙여넣으면 세특이 성취기준에 근거해 작성됩니다."></textarea></label>
+        <label class="fld"><span>추가 문체·작성 지침 <span class="muted">(선택)</span></span>
+          <textarea class="in" id="setGuidance" rows="2" placeholder="예: 문장을 짧게, 특정 표현 지양 등"></textarea></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hd"><span class="eyebrow">학생 명단</span></div>
+      <div class="bd">
+        <div class="up-row">
+          <button class="btn ghost sm" id="btnUpload" style="flex:1">엑셀·CSV 업로드</button>
+          <button class="toolbtn sm" id="btnTemplate">양식 받기</button>
+        </div>
+        <p class="muted" style="margin:-4px 0 12px">파일에 <b>반 · 번호 · 이름</b> 열이 있으면 자동으로 채워집니다.</p>
+        <input type="file" id="fileStu" accept=".xlsx,.xls,.csv" style="display:none">
+        <div class="stu-list" id="stuList"></div>
+        <div class="row3">
+          <label class="fld" style="margin:0"><span>반</span><input class="in" id="newCls" placeholder="반" inputmode="numeric"></label>
+          <label class="fld" style="margin:0"><span>번호</span><input class="in" id="newNo" placeholder="번호" inputmode="numeric"></label>
+          <label class="fld" style="margin:0"><span>이름</span><input class="in" id="newName" placeholder="이름"></label>
+        </div>
+        <button class="btn sm" id="btnAddStu" style="margin-top:10px;width:100%">＋ 학생 추가</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hd"><span class="eyebrow">활동 영역</span></div>
+      <div class="bd">
+        <p class="muted" style="margin:0 0 12px">영역별로 <b>성취기준·활동 설명</b>을 적어두면 그 내용을 근거로 세특이 작성됩니다. 유형에서 <b>등급형</b>을 고르면 학생은 상·중·하만 선택하면 됩니다.</p>
+        <div id="domList"></div>
+        <button class="btn ghost sm" id="btnAddDomain" style="margin-top:2px">＋ 영역 추가</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="card">
+      <div class="hd" id="edHd"><span class="eyebrow">작성</span><h2 id="edTitle">학생을 선택하세요</h2>
+        <div class="spacer" style="flex:1"></div>
+        <button class="btn ghost sm" id="btnGenAll" style="display:none">전체 일괄 생성</button>
+      </div>
+      <div class="bd" id="editor">
+        <div class="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <p>학생을 추가·선택하면 관찰 내용 입력란이 나타납니다.</p>
+        </div>
+      </div>
+    </div>
+
+    <details class="rules">
+      <summary>기재요령 준수 체크리스트 · 꼭 확인</summary>
+      <div class="rb">
+        <div class="callout" style="margin-bottom:12px">
+          <b>AI 생성물을 그대로 입력하는 것은 금지됩니다.</b> 이 도구의 결과는 <b>윤문·초안 보조 수단</b>이며, 최종 입력 전 교사가 ① 실제 수행과의 일치, ② 허위·과장 여부, ③ 기재요령 위반 여부를 직접 확인·수정해야 합니다.
+        </div>
+        <b>형식</b>
+        <ul><li>모든 문장을 <b>명사형 어미</b>로 종결 (~함, ~임, ~됨 등)</li>
+        <li>특수문자·번호·불릿 지양, 하나의 문단으로</li>
+        <li>과목별 <b>500자(1,500Byte)</b> 이내 · 한글 1자 = 3Byte</li></ul>
+        <b>내용</b>
+        <ul><li>성취기준·성취수준에 근거, 학생 개인의 성취 과정·특성이 드러나게</li>
+        <li>활동의 단순 나열, 성취기준에 명시된 지식의 단순 서술은 지양</li></ul>
+        <b>기재 금지 항목</b>
+        <ul><li>교내·외 대회/수상/성적, 모의고사·학력평가 성적·석차</li>
+        <li>공인어학시험, 교외상, 인증시험, 자격증 명칭·취득</li>
+        <li>논문 투고·등재·발표, 도서 출간, 지식재산권, 소논문 실적</li>
+        <li>해외 활동, 부모·친인척 지위 암시, 장학금</li>
+        <li>특정 대학·기관·상호·강사·학교명, K-MOOC/MOOC, 방과후학교</li></ul>
+      </div>
+    </details>
+  </div>
+</main>
+
+<div class="ov" id="ovSettings">
+  <div class="modal">
+    <div class="m-hd"><h2>API · 모델 설정</h2><button class="x" data-close>×</button></div>
+    <div class="m-bd">
+      <label class="fld"><span>OpenAI API 키</span><input class="in" id="apiKey" type="password" placeholder="sk-..." autocomplete="off"></label>
+      <label class="fld"><span>모델</span>
+        <select class="in" id="modelSel">
+          <option value="gpt-4o">gpt-4o (권장)</option>
+          <option value="gpt-4o-mini">gpt-4o-mini (빠르고 저렴)</option>
+          <option value="gpt-4.1">gpt-4.1</option>
+          <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+          <option value="__custom">직접 입력…</option>
+        </select></label>
+      <label class="fld" id="customModelWrap" style="display:none"><span>모델명 직접 입력</span><input class="in" id="customModel" placeholder="예: gpt-4.1"></label>
+      <div class="note">API 키는 <b>이 브라우저에만</b> 저장되고 세특 생성 시 OpenAI로만 직접 전송됩니다. 공용 PC에서는 사용 후 <span class="kbd">키 지우기</span>를 눌러 주세요. 저장(JSON)에는 키가 포함되지 않습니다.</div>
+      <div style="margin-top:12px;display:flex;gap:8px">
+        <button class="btn sm" id="btnTestKey">연결 테스트</button>
+        <button class="btn ghost sm" id="btnClearKey">키 지우기</button>
+        <span class="status" id="testStatus"></span>
+      </div>
+    </div>
+    <div class="m-ft"><button class="btn" data-close>완료</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+var LS_KEY="setuk_app_v2";
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function lsDel(k){try{localStorage.removeItem(k)}catch(e){}}
+function uid(){return Math.random().toString(36).slice(2,9)}
+var $=function(id){return document.getElementById(id)};
+
+var defaultDomains=[
+  {id:uid(),label:"수업 참여·태도",type:"text",desc:""},
+  {id:uid(),label:"발표·토론",type:"text",desc:""},
+  {id:uid(),label:"읽기·탐구 활동",type:"text",desc:""},
+  {id:uid(),label:"쓰기·수행평가",type:"text",desc:""},
+  {id:uid(),label:"협력·모둠 활동",type:"text",desc:""}
+];
+var state={apiKey:"",model:"gpt-4o",customModel:"",subject:"",grade:"",standards:"",guidance:"",
+  domains:defaultDomains.slice(),students:[],selected:null};
+
+function normDomain(d){return {id:d.id||uid(),label:d.label||"",type:(d.type==="rating"?"rating":"text"),desc:d.desc||""}}
+function normStudent(s){return {id:s.id||uid(),cls:s.cls!=null?String(s.cls):"",no:s.no!=null?String(s.no):"",
+  name:s.name||"",activities:s.activities||{},stdStudent:s.stdStudent||"",result:s.result||""}}
+
+function load(){
+  var raw=lsGet(LS_KEY);
+  if(raw){try{var s=JSON.parse(raw);
+    state.model=s.model||state.model;state.customModel=s.customModel||"";
+    state.subject=s.subject||"";state.grade=s.grade||"";state.standards=s.standards||"";state.guidance=s.guidance||"";
+    if(Array.isArray(s.domains)&&s.domains.length)state.domains=s.domains.map(normDomain);
+    if(Array.isArray(s.students))state.students=s.students.map(normStudent);
+  }catch(e){}}
+  state.apiKey=lsGet(LS_KEY+"_key")||"";
+}
+function save(){
+  lsSet(LS_KEY,JSON.stringify({model:state.model,customModel:state.customModel,subject:state.subject,grade:state.grade,
+    standards:state.standards,guidance:state.guidance,domains:state.domains,students:state.students}));
+  lsSet(LS_KEY+"_key",state.apiKey||"");
+}
+
+var LIMIT=1500;
+function neisBytes(str){if(!str)return 0;var b=0;for(var i=0;i<str.length;i++){var c=str.charCodeAt(i);
+  if(c===10)b+=1;else if(c<128)b+=1;else b+=3;}return b;}
+function charCount(str){return str?Array.from(str.replace(/\n/g,"")).length:0}
+
+var editor=$("editor"),edTitle=$("edTitle"),stuList=$("stuList"),domList=$("domList");
+var toastT;function toast(m){var t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove("show")},2400)}
+function esc(s){return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+
+$("btnSettings").onclick=function(){$("ovSettings").classList.add("open")};
+document.querySelectorAll("[data-close]").forEach(function(b){b.onclick=function(){$("ovSettings").classList.remove("open")}});
+$("ovSettings").addEventListener("click",function(e){if(e.target===this)this.classList.remove("open")});
+$("apiKey").oninput=function(){state.apiKey=this.value.trim();save()};
+$("modelSel").onchange=function(){state.model=this.value;$("customModelWrap").style.display=this.value==="__custom"?"block":"none";save()};
+$("customModel").oninput=function(){state.customModel=this.value.trim();save()};
+$("btnClearKey").onclick=function(){state.apiKey="";$("apiKey").value="";lsDel(LS_KEY+"_key");toast("API 키를 지웠습니다")};
+function effectiveModel(){return state.model==="__custom"?(state.customModel||"gpt-4o"):state.model}
+$("btnTestKey").onclick=async function(){var st=$("testStatus");
+  if(!state.apiKey){st.className="status show";st.innerHTML="키를 먼저 입력하세요";return}
+  st.className="status show";st.innerHTML='<span class="spin"></span>확인 중…';
+  try{await callOpenAI("You are a test.","'확인'이라고만 답하세요.",20);st.innerHTML="✓ 연결 성공";}
+  catch(e){st.innerHTML="✕ "+e.message;}};
+
+$("setSubject").oninput=function(){state.subject=this.value;save()};
+$("setGrade").oninput=function(){state.grade=this.value;save()};
+$("setStandards").oninput=function(){state.standards=this.value;save()};
+$("setGuidance").oninput=function(){state.guidance=this.value;save()};
+
+function renderDomains(){
+  domList.innerHTML="";
+  state.domains.forEach(function(d){
+    var card=document.createElement("div");card.className="dom-card";
+    var isRate=d.type==="rating";
+    card.innerHTML=
+      '<div class="top">'+
+        '<input class="in labin" value="'+esc(d.label)+'" placeholder="영역 이름">'+
+        '<select class="type"><option value="text"'+(!isRate?" selected":"")+'>서술형(관찰 기록)</option>'+
+        '<option value="rating"'+(isRate?" selected":"")+'>등급형(상·중·하)</option></select>'+
+        '<button class="icon-btn del" title="영역 삭제"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button>'+
+      '</div>'+
+      '<textarea class="desc" rows="2" placeholder="'+(isRate
+          ? '이 활동의 설명과 관련 성취기준을 적어 주세요. 학생별 상·중·하에 맞춰 세특이 작성됩니다.'
+          : '관련 성취기준·활동 설명(선택). 학생 관찰 내용과 함께 근거로 사용됩니다.')+'">'+esc(d.desc)+'</textarea>';
+    var labin=card.querySelector(".labin"),typeSel=card.querySelector(".type"),desc=card.querySelector(".desc"),del=card.querySelector(".del");
+    labin.oninput=function(){d.label=this.value;save();var e=document.querySelector('[data-domlab="'+d.id+'"]');if(e)e.textContent=this.value||"영역"};
+    typeSel.onchange=function(){d.type=this.value;save();renderDomains();if(state.selected)renderEditor()};
+    desc.oninput=function(){d.desc=this.value;save()};
+    del.onclick=function(){if(state.domains.length<=1){toast("최소 1개 영역이 필요합니다");return}
+      state.domains=state.domains.filter(function(x){return x.id!==d.id});save();renderDomains();if(state.selected)renderEditor()};
+    domList.appendChild(card);
+  });
+}
+$("btnAddDomain").onclick=function(){state.domains.push({id:uid(),label:"",type:"text",desc:""});save();renderDomains();if(state.selected)renderEditor()};
+
+function stuTag(s){var t=(s.cls?s.cls+"-":"")+(s.no||"");return t||"–"}
+function sortStudents(){
+  state.students.sort(function(a,b){
+    var ca=parseInt(a.cls,10),cb=parseInt(b.cls,10);if(isNaN(ca))ca=1e9;if(isNaN(cb))cb=1e9;if(ca!==cb)return ca-cb;
+    var na=parseInt(a.no,10),nb=parseInt(b.no,10);if(isNaN(na))na=1e9;if(isNaN(nb))nb=1e9;if(na!==nb)return na-nb;
+    return (a.name||"").localeCompare(b.name||"","ko");});
+}
+$("btnAddStu").onclick=function(){
+  var cls=$("newCls").value.trim(),no=$("newNo").value.trim(),nm=$("newName").value.trim();
+  if(!nm){toast("이름을 입력하세요");return}
+  var s={id:uid(),cls:cls,no:no,name:nm,activities:{},stdStudent:"",result:""};
+  state.students.push(s);sortStudents();
+  $("newNo").value="";$("newName").value="";
+  save();renderStudentList();selectStudent(s.id);$("newNo").focus();
+};
+$("newName").addEventListener("keydown",function(e){if(e.key==="Enter")$("btnAddStu").click()});
+
+function renderStudentList(){
+  stuList.innerHTML="";
+  if(!state.students.length){stuList.innerHTML='<p class="muted" style="text-align:center;padding:14px 0;margin:0">아직 학생이 없습니다.</p>';$("btnGenAll").style.display="none";return}
+  $("btnGenAll").style.display="inline-flex";
+  state.students.forEach(function(s){
+    var it=document.createElement("div");it.className="stu-item"+(state.selected===s.id?" active":"");
+    it.innerHTML='<span class="no">'+esc(stuTag(s))+'</span><span class="nm"></span><span class="dot'+(s.result?" done":"")+'"></span>';
+    it.querySelector(".nm").textContent=s.name;
+    it.onclick=function(){selectStudent(s.id)};
+    stuList.appendChild(it);
+  });
+}
+function getStudent(){return state.students.find(function(s){return s.id===state.selected})}
+function selectStudent(id){state.selected=id;renderStudentList();renderEditor()}
+
+$("btnUpload").onclick=function(){$("fileStu").click()};
+$("btnTemplate").onclick=function(){
+  var csv="\uFEFF반,번호,이름\n1,1,\n1,2,\n";
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download="학생명단_양식.csv";a.click();URL.revokeObjectURL(a.href);
+};
+function pickCols(header){
+  var map={cls:-1,no:-1,name:-1};
+  header.forEach(function(h,i){var t=String(h).replace(/\s/g,"");
+    if(map.cls<0&&/(학급|반|class)/i.test(t))map.cls=i;
+    else if(map.no<0&&/(번호|출석번호|^번$|no|number)/i.test(t))map.no=i;
+    else if(map.name<0&&/(이름|성명|name)/i.test(t))map.name=i;});
+  return map;
+}
+function ingestRows(rows){
+  rows=(rows||[]).filter(function(r){return r&&r.some(function(c){return String(c).trim()!==""})});
+  if(!rows.length){toast("빈 파일입니다");return}
+  var map=pickCols(rows[0]),start=0;
+  if(map.cls>=0||map.no>=0||map.name>=0){start=1}else{map={cls:0,no:1,name:2}}
+  if(map.name<0){toast("이름 열을 찾지 못했습니다");return}
+  var added=0,skipped=0;
+  for(var i=start;i<rows.length;i++){var r=rows[i];
+    var cls=map.cls>=0?String(r[map.cls]==null?"":r[map.cls]).trim():"";
+    var no=map.no>=0?String(r[map.no]==null?"":r[map.no]).trim():"";
+    var nm=map.name>=0?String(r[map.name]==null?"":r[map.name]).trim():"";
+    if(/^\d+\.0$/.test(cls))cls=cls.split(".")[0];
+    if(/^\d+\.0$/.test(no))no=no.split(".")[0];
+    if(!nm){skipped++;continue}
+    var key=cls+"|"+no+"|"+nm;
+    if(state.students.some(function(s){return (s.cls+"|"+s.no+"|"+s.name)===key})){skipped++;continue}
+    state.students.push({id:uid(),cls:cls,no:no,name:nm,activities:{},stdStudent:"",result:""});added++;
+  }
+  sortStudents();
+  if(state.students.length&&!getStudent())state.selected=state.students[0].id;
+  save();renderStudentList();if(getStudent())renderEditor();
+  toast(added+"명 추가"+(skipped?" · "+skipped+"행 건너뜀":""));
+}
+function parseCSV(text){
+  if(text.charCodeAt(0)===0xFEFF)text=text.slice(1);
+  var rows=[],row=[],cur="",q=false;
+  for(var i=0;i<text.length;i++){var c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c;}
+    else{if(c==='"')q=true;else if(c===","){row.push(cur);cur=""}
+      else if(c==="\n"){row.push(cur);rows.push(row);row=[];cur=""}
+      else if(c==="\r"){}else cur+=c;}}
+  if(cur!==""||row.length){row.push(cur);rows.push(row)}
+  return rows;
+}
+$("fileStu").onchange=function(){
+  var f=this.files[0];if(!f){return}
+  var ext=(f.name.split(".").pop()||"").toLowerCase();var self=this;
+  var reader=new FileReader();
+  if(ext==="csv"){
+    reader.onload=function(){try{ingestRows(parseCSV(String(reader.result)))}catch(e){toast("파일을 읽지 못했습니다")}self.value=""};
+    reader.readAsText(f,"utf-8");
+  }else{
+    if(!window.XLSX){toast("엑셀 라이브러리를 불러오지 못했습니다. CSV로 올려 주세요");self.value="";return}
+    reader.onload=function(){try{
+      var wb=XLSX.read(new Uint8Array(reader.result),{type:"array"});
+      var ws=wb.Sheets[wb.SheetNames[0]];
+      ingestRows(XLSX.utils.sheet_to_json(ws,{header:1,defval:""}));
+    }catch(e){toast("엑셀을 읽지 못했습니다")}self.value=""};
+    reader.readAsArrayBuffer(f);
+  }
+};
+
+function actVal(s,d){var raw=s.activities[d.id];
+  if(d.type==="rating"){if(raw&&typeof raw==="object")return{grade:raw.grade||"",note:raw.note||""};return{grade:"",note:""}}
+  return typeof raw==="string"?raw:"";}
+function hasObs(s){return state.domains.some(function(d){var v=actVal(s,d);return d.type==="rating"?!!v.grade:!!(v&&v.trim())})}
+
+function renderEditor(){
+  var s=getStudent();if(!s){editor.innerHTML="";return}
+  edTitle.textContent=(s.cls?s.cls+"반 ":"")+(s.no?s.no+"번 ":"")+s.name;
+  var html="";
+  html+='<label class="fld"><span>이 학생 관련 성취기준 <span class="muted">(선택)</span></span>'+
+        '<textarea class="in" id="stdStudent" rows="2" placeholder="이 학생 활동과 연결되는 성취기준이 따로 있으면 입력">'+esc(s.stdStudent||"")+'</textarea></label>';
+
+  state.domains.forEach(function(d){
+    var lab=esc(d.label||"영역");
+    var hint=d.desc&&d.desc.trim()?'<div class="dom-hint"><b>'+(d.type==="rating"?"활동 설명":"관련 성취기준·설명")+'</b> · '+esc(d.desc.trim())+'</div>':"";
+    if(d.type==="rating"){
+      var v=actVal(s,d);
+      html+='<div class="dom-block"><div class="lab"><span data-domlab="'+d.id+'">'+lab+'</span><span class="badge rate">등급형</span></div>'+hint+
+        '<div class="rate-row"><div class="seg" data-dom="'+d.id+'">'+
+          ['상','중','하'].map(function(g){return '<button data-g="'+g+'"'+(v.grade===g?' class="on"':'')+'>'+g+'</button>'}).join("")+
+        '</div><input class="in note" data-domnote="'+d.id+'" placeholder="개별 특이사항(선택)" value="'+esc(v.note)+'"></div></div>';
+    }else{
+      var tv=actVal(s,d);
+      html+='<div class="dom-block"><div class="lab"><span data-domlab="'+d.id+'">'+lab+'</span><span class="badge">서술형</span></div>'+hint+
+        '<textarea class="in dom-input" data-dom="'+d.id+'" rows="2" placeholder="관찰한 활동 내용을 사실 중심으로 적어 주세요">'+esc(tv)+'</textarea></div>';
+    }
+  });
+
+  html+='<div class="act-row"><button class="btn" id="btnGen">'+(s.result?"다시 생성":"세특 생성")+'</button>'+
+        '<button class="btn danger sm" id="btnDelStu">학생 삭제</button><span class="status" id="genStatus"></span></div>';
+  html+='<div id="resultArea" style="margin-top:18px">'+resultHTML(s)+'</div>';
+  editor.innerHTML=html;
+
+  $("stdStudent").oninput=function(){s.stdStudent=this.value;save()};
+  editor.querySelectorAll(".dom-input").forEach(function(t){t.oninput=function(){s.activities[this.dataset.dom]=this.value;save()}});
+  editor.querySelectorAll(".seg").forEach(function(seg){
+    var id=seg.dataset.dom;
+    seg.querySelectorAll("button").forEach(function(bt){bt.onclick=function(){
+      var cur=actVal(s,{id:id,type:"rating"});
+      var g=bt.dataset.g;if(cur.grade===g)g="";
+      s.activities[id]={grade:g,note:cur.note};save();
+      seg.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x.dataset.g===g&&g!=="")});
+    }});
+  });
+  editor.querySelectorAll(".note").forEach(function(nt){nt.oninput=function(){
+    var id=this.dataset.domnote;var cur=actVal(s,{id:id,type:"rating"});
+    s.activities[id]={grade:cur.grade,note:this.value};save();}});
+  $("btnGen").onclick=function(){generateOne(s.id)};
+  $("btnDelStu").onclick=function(){if(!confirm(s.name+" 학생을 삭제할까요?"))return;
+    state.students=state.students.filter(function(x){return x.id!==s.id});
+    state.selected=state.students.length?state.students[0].id:null;save();renderStudentList();
+    if(state.selected)renderEditor();else{editor.innerHTML='<div class="empty"><p>학생을 선택하세요.</p></div>';edTitle.textContent="학생을 선택하세요"}};
+  bindResult(s);
+}
+
+function resultHTML(s){if(!s.result)return "";
+  return '<div class="result-wrap"><div class="r-hd"><span class="t">세특 결과 (직접 수정 가능)</span><span class="spacer"></span>'+
+    '<span class="counter" id="cnt">'+counterText(s.result)+'</span></div>'+
+    '<div class="gauge"><i id="gaugeBar"></i></div>'+
+    '<textarea class="result" id="resultBox">'+esc(s.result)+'</textarea></div>'+
+    '<div class="act-row"><button class="btn ghost sm" id="btnCopy">결과 복사</button>'+
+    '<button class="btn ghost sm" id="btnShorten">500자로 줄여 다시 생성</button></div>';
+}
+function bindResult(s){var box=$("resultBox");if(!box)return;updateGauge(s.result);
+  box.oninput=function(){s.result=this.value;save();$("cnt").innerHTML=counterText(this.value);updateGauge(this.value);
+    var it=stuList.querySelector(".stu-item.active .dot");if(it)it.className="dot"+(this.value?" done":"")};
+  $("btnCopy").onclick=function(){navigator.clipboard.writeText(s.result).then(function(){toast("복사했습니다")},function(){box.select();document.execCommand("copy");toast("복사했습니다")})};
+  $("btnShorten").onclick=function(){generateOne(s.id,true)};
+}
+function counterText(str){var by=neisBytes(str),ch=charCount(str);var cls=by>LIMIT?"over":(by>LIMIT*0.92?"warn":"");
+  var over=by>LIMIT?" · <b>초과 "+(by-LIMIT)+"Byte</b>":"";
+  setTimeout(function(){var c=$("cnt");if(c)c.className="counter "+cls},0);
+  return ch+"자 · "+by+" / "+LIMIT+" Byte"+over;}
+function updateGauge(str){var bar=$("gaugeBar");if(!bar)return;var by=neisBytes(str);
+  bar.style.width=Math.min(100,by/LIMIT*100)+"%";bar.className=by>LIMIT?"over":(by>LIMIT*0.92?"warn":"")}
+
+function buildSystem(){
+  var extra=state.guidance?"\n\n[교사 추가 지침]\n"+state.guidance:"";
+  return ""+
+"당신은 대한민국 학교 교사가 '교과 세부능력 및 특기사항(세특)'을 작성하도록 돕는 보조 도구입니다. 아래 규칙을 예외 없이 지켜 세특 '본문만' 작성합니다.\n\n"+
+"[문장 형식]\n- 모든 문장을 명사형 어미로 종결합니다. 예: ~함, ~임, ~됨, ~드러남, ~보임, ~기여함, ~노력함.\n- 특수문자, 번호, 불릿, 따옴표, 별표를 쓰지 않고 하나의 자연스러운 문단으로 이어 씁니다.\n- 문장의 길이와 시작 어구를 다양하게 하여 같은 틀이 반복되지 않게 합니다.\n\n"+
+"[내용 원칙]\n- 제공된 '관찰 내용'과 각 영역의 '성취기준·활동 설명'에 근거해서만 씁니다. 제공되지 않은 성과, 수치, 상, 일화를 절대 지어내지 않습니다.\n- 성취기준과 성취수준에 근거하여 학생 개인의 성취 과정과 성취 특성이 구체적으로 드러나게 씁니다.\n- 학습활동 참여도와, 자기주도적 학습에 따른 변화·성장 과정을 담습니다.\n- 활동의 단순 나열이나 성취기준에 이미 명시된 지식의 단순 서술은 피합니다. 무엇을 했는지보다 어떻게 사고하고 무엇이 달라졌는지를 씁니다.\n\n"+
+"[등급형 영역 해석]\n- 일부 영역은 학생 기록이 성취수준 등급(상·중·하)으로만 제시됩니다. 이때 영역의 '활동 설명·성취기준'을 근거로, 해당 등급에 맞는 성취수준의 특성을 사실적으로 기술합니다.\n- 상은 성취기준을 충실히 달성하고 심화된 수행을 보인 수준, 중은 핵심 내용을 대체로 이해하고 수행한 수준, 하는 기초적인 이해에 이르렀거나 보완이 필요한 수준으로 해석합니다.\n- 하인 경우에도 낙인적·부정적 단정 표현을 피하고 성취한 부분과 성장 가능성을 함께 담습니다. 상·중·하나 점수를 문장에 직접 노출하지 않으며, 구체적 개별 일화를 지어내지 않고 활동 설명 범위 안에서 기술합니다.\n\n"+
+"[분량]\n- 한글 500자, 1500Byte(한글 1자=3Byte)를 넘지 않습니다. 넘칠 것 같으면 덜 중요한 내용을 덜어냅니다.\n\n"+
+"[절대 기재 금지 — 입력 자료에 있어도 빼거나 일반화]\n- 교내·외 대회 참여/성적/수상, 시상 실적(대회를 행사로 바꿔 쓰는 것도 금지)\n- 모의고사·학력평가 성적/석차/백분위, 공인어학시험, 교외상, 인증시험\n- 논문 투고·등재·발표, 도서 출간, 지식재산권 출원·등록, 소논문 실적\n- 어학연수 등 해외 활동 실적, 부모·친인척의 사회·경제적 지위 암시, 장학생·장학금\n- 특정 대학명·기관명·상호명·강사명·학교명 등 학교를 알 수 있는 정보\n- 자격증 명칭·취득, K-MOOC/MOOC/KOCW, 방과후학교 활동\n\n"+
+"[배제할 상투적 문체]\n- '탁월한', '뛰어난 역량을 지닌', '인상적인', '두각을 나타냄', '빛을 발함' 같은 근거 없는 극찬과 추상적 미사여구를 남발하지 않습니다.\n- '~을 통해 ~하는 능력을 함양함', '~을 바탕으로 ~을 신장시킴' 같은 정형화된 상투구를 반복하지 않습니다.\n- 누구에게나 통하는 일반론 대신 이 학생의 구체적 사례와 반응, 태도를 씁니다.\n- 담백하고 사실적인 어조를 유지하며, 관찰된 근거가 있는 평가만 절제해서 덧붙입니다.\n\n"+
+"[출력] 세특 본문만 출력합니다. 머리말, 설명, 안내 문구, 따옴표, 학생 이름을 붙이지 않습니다."+extra;
+}
+function buildUser(s,shorten){
+  var lines=[];
+  if(state.subject)lines.push("[과목] "+state.subject);
+  if(state.grade)lines.push("[학년/학기] "+state.grade);
+  if(state.standards.trim())lines.push("[공통 성취기준]\n"+state.standards.trim());
+  if(s.stdStudent&&s.stdStudent.trim())lines.push("[이 학생 관련 성취기준]\n"+s.stdStudent.trim());
+  var obs=[];
+  state.domains.forEach(function(d){var lab=d.label||"활동";
+    if(d.type==="rating"){var v=actVal(s,d);if(!v.grade)return;
+      var line="- "+lab+" [등급형]";
+      if(d.desc.trim())line+=" · 활동 설명/성취기준: "+d.desc.trim();
+      line+=" · 성취수준: "+v.grade;
+      if(v.note&&v.note.trim())line+=" · 개별 특이사항: "+v.note.trim();
+      obs.push(line);
+    }else{var t=actVal(s,d);if(!t||!t.trim())return;
+      var line="- "+lab;
+      if(d.desc.trim())line+=" (관련 성취기준·설명: "+d.desc.trim()+")";
+      line+=": "+t.trim();obs.push(line);}
+  });
+  lines.push("[관찰 내용]\n"+(obs.length?obs.join("\n"):"(제공된 관찰 내용 없음)"));
+  lines.push(shorten
+    ? "위 자료만을 근거로, 모든 규칙을 지키되 특히 1500Byte(한글 500자) 이내로 더 압축하여 이 학생의 교과 세부능력 및 특기사항 본문을 다시 작성해 주세요."
+    : "위 자료만을 근거로, 모든 규칙을 지켜 이 학생의 교과 세부능력 및 특기사항 본문을 작성해 주세요.");
+  return lines.join("\n\n");
+}
+
+async function callOpenAI(system,user,maxTok){
+  if(!state.apiKey)throw new Error("API 키가 없습니다. 설정에서 입력하세요.");
+  var model=effectiveModel();
+  var body={model:model,messages:[{role:"system",content:system},{role:"user",content:user}]};
+  if(!/^o\d/i.test(model))body.temperature=0.7;
+  if(maxTok)body.max_tokens=maxTok;
+  var res;
+  try{res=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+state.apiKey},body:JSON.stringify(body)});}
+  catch(e){throw new Error("네트워크 오류. 인터넷 연결을 확인하세요.")}
+  if(!res.ok){var msg="요청 실패 ("+res.status+")";try{var j=await res.json();if(j.error&&j.error.message)msg=j.error.message}catch(e){}
+    if(res.status===401)msg="API 키가 올바르지 않습니다.";if(res.status===429)msg="사용량 한도 또는 요청 과다입니다.";throw new Error(msg)}
+  var data=await res.json();
+  return ((data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||"").trim();
+}
+
+async function generateOne(id,shorten){
+  var s=state.students.find(function(x){return x.id===id});if(!s)return;
+  if(!hasObs(s)&&!shorten){toast("관찰 내용이나 등급을 먼저 입력하세요");return}
+  var st=$("genStatus"),btn=$("btnGen");
+  if(st){st.className="status show";st.innerHTML='<span class="spin"></span>작성 중…'}if(btn)btn.disabled=true;
+  try{var out=await callOpenAI(buildSystem(),buildUser(s,shorten));
+    out=out.replace(/^["'\s]+|["'\s]+$/g,"");s.result=out;save();renderEditor();renderStudentList();
+    toast(neisBytes(out)>LIMIT?"생성 완료 · 분량 초과, 확인 필요":"생성 완료");
+  }catch(e){if(st)st.innerHTML="✕ "+e.message;if(btn)btn.disabled=false;toast("오류: "+e.message)}
+}
+$("btnGenAll").onclick=async function(){
+  var targets=state.students.filter(hasObs);
+  if(!targets.length){toast("관찰 내용이 입력된 학생이 없습니다");return}
+  if(!confirm(targets.length+"명의 세특을 순서대로 생성합니다. 계속할까요?"))return;
+  this.disabled=true;var self=this,done=0;
+  for(var i=0;i<targets.length;i++){var s=targets[i];self.textContent="생성 중 "+(i+1)+"/"+targets.length;
+    try{var out=await callOpenAI(buildSystem(),buildUser(s,false));s.result=out.replace(/^["'\s]+|["'\s]+$/g,"");save();done++;
+      renderStudentList();if(state.selected===s.id)renderEditor();
+    }catch(e){toast("["+s.name+"] 오류: "+e.message);break}}
+  self.disabled=false;self.textContent="전체 일괄 생성";toast(done+"명 생성 완료");
+};
+
+$("btnExport").onclick=function(){
+  var data={_app:"교과세특 작성 도우미",_version:2,_exportedAt:new Date().toISOString(),
+    settings:{model:state.model,customModel:state.customModel,subject:state.subject,grade:state.grade,
+      standards:state.standards,guidance:state.guidance,domains:state.domains},students:state.students};
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  var d=new Date(),p=function(n){return(n<10?"0":"")+n};
+  a.download="세특작업_"+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+".json";a.click();URL.revokeObjectURL(a.href);
+  toast("저장했습니다 (API 키 미포함)");
+};
+$("btnImport").onclick=function(){$("fileImport").click()};
+$("fileImport").onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();
+  r.onload=function(){try{var d=JSON.parse(r.result);var st=d.settings||d;
+    if(!confirm("현재 작업 내용을 불러온 파일로 교체합니다. 계속할까요?")){$("fileImport").value="";return}
+    state.model=st.model||"gpt-4o";state.customModel=st.customModel||"";state.subject=st.subject||"";state.grade=st.grade||"";
+    state.standards=st.standards||"";state.guidance=st.guidance||"";
+    if(Array.isArray(st.domains)&&st.domains.length)state.domains=st.domains.map(normDomain);
+    var studs=Array.isArray(d.students)?d.students:(Array.isArray(st.students)?st.students:[]);
+    state.students=studs.map(normStudent);sortStudents();
+    state.selected=state.students.length?state.students[0].id:null;save();hydrateUI();toast("불러오기 완료");
+  }catch(e){toast("불러오기 실패: 올바른 파일이 아닙니다")}$("fileImport").value=""};
+  r.readAsText(f);};
+
+function hydrateUI(){
+  $("setSubject").value=state.subject;$("setGrade").value=state.grade;$("setStandards").value=state.standards;$("setGuidance").value=state.guidance;
+  $("apiKey").value=state.apiKey;
+  var known=["gpt-4o","gpt-4o-mini","gpt-4.1","gpt-4.1-mini"];
+  if(state.model!=="__custom"&&known.indexOf(state.model)===-1&&state.model){state.customModel=state.customModel||state.model;state.model="__custom"}
+  $("modelSel").value=(state.model==="__custom")?"__custom":state.model;
+  $("customModelWrap").style.display=state.model==="__custom"?"block":"none";$("customModel").value=state.customModel;
+  renderDomains();renderStudentList();
+  if(state.selected&&getStudent())renderEditor();
+  else{editor.innerHTML='<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><p>학생을 추가·선택하면 관찰 내용 입력란이 나타납니다.</p></div>';edTitle.textContent="학생을 선택하세요"}
+}
+
+load();hydrateUI();
+})();
+</script>
+</body>
+</html>
